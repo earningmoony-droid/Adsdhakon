@@ -1,0 +1,9 @@
+{
+  "name": "Ads Dekho",
+  "description": "Earn money easily by watching ads, completing tasks, and inviting friends. Real rewards, instant earnings, and secure payouts via bKash and Nagad. Get notified about new bonuses and updates!",
+  "requestFramePermissions": [
+    "notifications",
+    "web-share"
+  ],
+  "majorCapabilities": []
+}

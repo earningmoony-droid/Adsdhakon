@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account details, balance, and activity stats",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "balance": { "type": "number", "description": "Current coins balance" },
+        "referralCode": { "type": "string" },
+        "referredBy": { "type": "string", "description": "UID of the user who referred this user" },
+        "referralCount": { "type": "number" },
+        "referralIncome": { "type": "number" },
+        "totalAdsWatched": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "blocked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isAdmin": { "type": "boolean" }
+      },
+      "required": ["uid", "email", "balance", "status"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Available tasks like social media follow or web visit",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["youtube", "telegram", "web"] },
+        "title": { "type": "string" },
+        "reward": { "type": "number" },
+        "url": { "type": "string" },
+        "duration": { "type": "number", "description": "Duration in seconds for web visit" }
+      },
+      "required": ["id", "type", "title", "reward", "url"]
+    },
+    "Withdrawal": {
+      "title": "Withdrawal Request",
+      "description": "A request for payout",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["bkash", "nagad", "mobile_recharge"] },
+        "accountNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "method", "accountNumber", "status"]
+    },
+    "Notice": {
+      "title": "Admin Notice",
+      "description": "Global notification messages",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Individual user profiles"
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Manage tasks available to users"
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": "Withdrawal",
+      "description": "Payout requests"
+    },
+    "/notices/{noticeId}": {
+      "schema": "Notice",
+      "description": "System notices"
+    }
+  }
+}

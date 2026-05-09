@@ -1,0 +1,102 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Primitives & Helpers
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() { 
+      return isSignedIn() && (
+        request.auth.token.email == 'earningmoony@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // User Validation
+    function isValidUser(data) {
+      return data.uid == request.auth.uid &&
+             data.email == request.auth.token.email &&
+             data.balance is number &&
+             data.balance >= 0 &&
+             data.status in ['active', 'blocked'] &&
+             data.referralCount is number &&
+             data.referralIncome is number &&
+             data.totalAdsWatched is number;
+    }
+
+    // 4. Match Blocks
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isSignedIn();
+      
+      allow create: if isSignedIn() && isOwner(userId) && 
+                      incoming().uid == request.auth.uid &&
+                      incoming().balance == 30 &&
+                      incoming().status == 'active' &&
+                      incoming().referralCount == 0 &&
+                      incoming().referralIncome == 0 &&
+                      incoming().totalAdsWatched == 0 &&
+                      incoming().createdAt == request.time;
+
+      allow update: if (isOwner(userId) && 
+                       existing().status == 'active' &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Earn from ad/task
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'totalAdsWatched']) && 
+                          incoming().balance >= existing().balance) ||
+                         // Action: Referral update
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'referralCount', 'referralIncome', 'referralCode', 'referredBy']) && 
+                          incoming().balance >= existing().balance) ||
+                         // Action: Profile update or FCM token
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'fcmToken']))
+                       )) || isAdmin();
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow get: if isSignedIn() && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      allow create: if isSignedIn() && 
+                      isOwner(incoming().userId) &&
+                      incoming().status == 'pending' &&
+                      incoming().amount > 0 &&
+                      incoming().createdAt == request.time &&
+                      isValidId(incoming().userId);
+                      
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /notices/{noticeId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /earnings/{earningId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
+      allow update, delete: if isAdmin();
+    }
+  }
+}
